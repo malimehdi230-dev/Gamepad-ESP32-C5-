@@ -1,13 +1,13 @@
-PIXEL OS 1.0   /   Development dependencies
+PIXEL OS 2.0   /   Development dependencies
 
-The firmware uses unmodified Espressif Arduino-ESP32 3.3.13 components
+The two ESP32 builds use unmodified Espressif Arduino-ESP32 3.3.13 components
 including Wire, Preferences, the BLE library, ESP-IDF and NimBLE.
 Sources, licenses and build packages are available from
 https://github.com/espressif/arduino-esp32/tree/3.3.13
 https://espressif.github.io/arduino-esp32/package_esp32_index.json
 https://github.com/espressif/esp-idf
 https://github.com/apache/mynewt-nimble
-The complete application source is in PixelOS. Rebuild using the matching
+Application source is in each board's PixelOS folder. Rebuild using the matching
 core in Arduino IDE, or Arduino CLI with the FQBN in Prebuilt/Readme.txt.
 Use the Arduino-ESP32 build system to relink with a modified core.
 
@@ -15,3 +15,10 @@ The PC application uses packages installed through pip. The first webcam
 run retrieves the Google MediaPipe Hand Landmarker model. No camera frames
 are transmitted. For model details and terms see
 https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+
+The ESP8266 version uses the unmodified ESP8266 Arduino core 3.1.2,
+including EEPROM and Wire, and the bundled Espressif SDK. See
+LGPL-2.1.txt, ESP8266-SDK.txt, the core sources and build instructions.
+https://github.com/esp8266/Arduino/tree/3.1.2
+https://arduino.esp8266.com/stable/package_esp8266com_index.json
+Rebuild and relink using the FQBN in Guide/Development.md.

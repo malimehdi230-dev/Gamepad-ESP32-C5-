@@ -1,14 +1,48 @@
-// PIXEL OS 1.0 | The404Engineer | Arduino-ESP32 3.3.13
+// PIXEL OS 2.0 | The404Engineer
+#include <Arduino.h>
 #include "Config.h"
 #include "Pad.h"
 #include "Shell.h"
-#include <Arduino.h>
+#ifdef ESP8266
+#include <EEPROM.h>
+#else
 #include <Preferences.h>
+#endif
 #include <Wire.h>
 px::Console os;
+#ifndef ESP8266
 Preferences store;
-uint8_t address = 0;
+#endif
+bool hasPanel = false;
 bool saved = false;
+void loadSettings() {
+  px::Save s{};
+  bool valid = false;
+#ifdef ESP8266
+  EEPROM.begin(512);
+  EEPROM.get(0, s);
+  valid = saved = true;
+#else
+  saved = store.begin("pixel404", false);
+  size_t bytes = saved ? store.getBytesLength("slot") : 0;
+  if (bytes == sizeof(s) || bytes == sizeof(s) - sizeof(s.extra))
+    valid = store.getBytes("slot", &s, bytes) == bytes;
+#endif
+  if (valid && s.magic == os.save.magic && unsigned(s.light) < 4 && s.dead >= 10 && s.dead <= 30 &&
+      unsigned(s.secret) < 2 && unsigned(s.profile) < 2 && unsigned(s.flipX) < 2 &&
+      unsigned(s.flipY) < 2 && unsigned(s.swap) < 2)
+    os.save = s;
+}
+bool saveSettings() {
+#ifdef ESP8266
+  EEPROM.put(0, os.save);
+  return EEPROM.commit();
+#else
+  return saved && store.putBytes("slot", &os.save, sizeof(os.save)) == sizeof(os.save);
+#endif
+}
+uint8_t address = 0;
+
 int center[2], filtered[2], buttonState = 0;
 unsigned lastFrame = 0;
 int lastLight = -1;
@@ -25,8 +59,13 @@ void contrast() {
   lastLight = os.save.light;
 }
 bool panel() {
+#ifdef ESP8266
+  Wire.begin(cfg::SDA_PIN, cfg::SCL_PIN);
+  Wire.setClock(cfg::I2C_HZ);
+#else
   if (!Wire.begin(cfg::SDA_PIN, cfg::SCL_PIN, cfg::I2C_HZ))
     return false;
+#endif
   delay(80);
   for (address = 60; address <= 61; address++) {
     Wire.beginTransmission(address);
@@ -62,6 +101,8 @@ bool panel() {
   return busWrite(0, cmds, sizeof(cmds));
 }
 void refresh() {
+  if (!hasPanel)
+    return;
   if (lastLight != os.save.light)
     contrast();
   const uint8_t region[] = {0x21, 0, 127, 0x22, 0, 7};
@@ -69,12 +110,36 @@ void refresh() {
   for (int i = 0; i < 1024; i += 64)
     busWrite(0x40, px::fb + i, 64);
 }
+int sampleAxis(int i) {
+#ifdef ESP8266
+  // ADS1115 AIN0/1, single ended, +/-4.096 V, 860 SPS, comparator off.
+  Wire.beginTransmission(cfg::ADC);
+  Wire.write(uint8_t(1));
+  Wire.write(uint8_t(i ? 0xD3 : 0xC3));
+  Wire.write(uint8_t(0xE3));
+  if (Wire.endTransmission() != 0)
+    return -1;
+  delay(2);
+  Wire.beginTransmission(cfg::ADC);
+  Wire.write(uint8_t(0));
+  if (Wire.endTransmission() != 0 || Wire.requestFrom(int(cfg::ADC), 2) != 2)
+    return -1;
+  int raw = Wire.read() << 8;
+  raw |= Wire.read();
+  return px::clampi(int(int16_t(raw)) * 4095 / 26400, 0, 4095);
+#else
+  int a = 0;
+  for (int j = 0; j < 4; ++j)
+    a += analogRead(i ? cfg::Y_AXIS : cfg::X_AXIS);
+  return a / 4;
+#endif
+}
 void calibrate() {
   center[0] = center[1] = 0;
   os.noCenter = false;
   for (int j = 0; j < 48; j++) {
-    center[0] += analogRead(cfg::X_AXIS);
-    center[1] += analogRead(cfg::Y_AXIS);
+    center[0] += sampleAxis(0);
+    center[1] += sampleAxis(1);
     delay(2);
   }
   for (int i = 0; i < 2; i++) {
@@ -87,14 +152,16 @@ void calibrate() {
   }
 }
 int readStick(int i) {
-  int a = 0;
-  int pin = i ? cfg::Y_AXIS : cfg::X_AXIS;
-  for (int j = 0; j < 4; j++)
-    a += analogRead(pin);
-  filtered[i] = (filtered[i] + a / 4) / 2;
+  int a = sampleAxis(i);
+  if (a < 0) {
+    os.noCenter = true;
+    return 0;
+  }
+  filtered[i] = (filtered[i] + a) / 2;
   int diff = filtered[i] - center[i];
   int percent = px::mag(diff) * 100 / (diff > 0 ? 4095 - center[i] : center[i]);
-  return px::signum(diff) * px::clampi((percent - os.save.dead) * 100 / (88 - os.save.dead), 0, 100);
+  return px::signum(diff) *
+         px::clampi((percent - os.save.dead) * 100 / (88 - os.save.dead), 0, 100);
 }
 void pollKeys() {
   static uint32_t changed[7] = {};
@@ -133,6 +200,15 @@ void serialScore() {
       buf[n++] = b;
   }
 }
+void startPad() {
+  px::clear();
+  px::mid(20, "PIXEL404", 2);
+  px::mid(46, px::linkMode);
+  refresh();
+  os.bleError = !pad::begin();
+  if (os.bleError)
+    Serial.println("PIXEL404: controller failed to start");
+}
 void setup() {
   Serial.begin(115200);
   for (int pin : cfg::KEYS)
@@ -143,20 +219,18 @@ void setup() {
       pinMode(pin, OUTPUT);
       digitalWrite(pin, LOW);
     }
-  saved = store.begin("pixel404", false);
-  px::Save s;
-  if (saved && store.getBytesLength("slot") == sizeof(s) &&
-      store.getBytes("slot", &s, sizeof(s)) == sizeof(s) && s.magic == os.save.magic &&
-      unsigned(s.light) < 4 && s.dead >= 10 && s.dead <= 30 && unsigned(s.secret) < 2)
-    os.save = s;
+  loadSettings();
+#ifndef ESP8266
   analogReadResolution(12);
+#endif
+  hasPanel = panel();
   calibrate();
   px::seed ^= micros();
-  if (!panel()) {
-    for (;;) {
-      Serial.println("PIXEL404: check OLED on SDA/SCL, power, 0x3C/0x3D");
-      delay(1500);
-    }
+  if (!hasPanel)
+    Serial.println("PIXEL404: no OLED, starting Gamepad");
+  if (!hasPanel || (digitalRead(cfg::A_PIN) == LOW && digitalRead(cfg::B_PIN) == HIGH)) {
+    os.go(px::PAD);
+    startPad();
   }
 }
 void loop() {
@@ -181,26 +255,30 @@ void loop() {
     y = -y;
   auto before = os.screen;
   os.connected = pad::online();
+  static uint32_t checked = 0;
+  if (before == px::PAD && !os.connected && millis() - checked >= 2000) {
+    checked = millis();
+    os.bleError = !pad::advertise();
+  }
   os.next({x, y, buttonState, 0});
   if (os.recenter) {
     os.recenter = false;
     calibrate();
   }
   if (os.dirty) {
-    if (!saved || store.putBytes("slot", &os.save, sizeof(os.save)) != sizeof(os.save))
+    if (!saveSettings())
       Serial.println("PIXEL404: save failed");
     os.dirty = false;
   }
   if (before != px::PAD && os.screen == px::PAD) {
-    px::clear();
-    px::mid(20, "PIXEL404", 2);
-    px::mid(46, "STARTING BLE");
-    refresh();
-    os.bleError = !pad::begin();
+    startPad();
     return;
   }
   if (before == px::PAD && os.screen != px::PAD) {
     pad::send(0, 0, 0);
+    // Wait for release so the exit chord cannot trigger the boot shortcut.
+    while (digitalRead(cfg::A_PIN) == LOW || digitalRead(cfg::B_PIN) == LOW)
+      delay(10);
     delay(120);
     ESP.restart();
     return;

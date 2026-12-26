@@ -1,7 +1,11 @@
 #pragma once
-// The404Engineer | PIXEL OS v1.0
+// The404Engineer | PIXEL OS v2.0
 // Logical GPIO numbers. Match the silkscreen and schematic of your own Mini.
+#if !defined(CONFIG_IDF_TARGET_ESP32C5)
+#error "Choose ESP32C5 Dev Module or use the matching board directory"
+#endif
 namespace cfg {
+constexpr char NAME[] = "Pixel404-C5";
 constexpr int SDA_PIN = 4, SCL_PIN = 5, X_AXIS = 1, Y_AXIS = 2;
 constexpr int A_PIN = 6, B_PIN = 8, CLICK_PIN = 9;
 // Leave these at -1 if you have only two face buttons. Enable individually.

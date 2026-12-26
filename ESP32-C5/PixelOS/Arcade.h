@@ -1,12 +1,14 @@
 #pragma once
 #include "Ink.h"
 namespace px {
-const char *const titles[] = {"COIL",    "STAR DRIFT", "NIGHT RUN", "PULSE",     "SHATTER", "ORBIT RAID",
-                              "SKY HOP", "DUNE DASH",  "LABYRINTH", "CORE ZERO", "404"};
+const char *const titles[] = {"COIL",       "STAR DRIFT", "NIGHT RUN", "PULSE",     "SHATTER",
+                              "ORBIT RAID", "SKY HOP",    "DUNE DASH", "LABYRINTH", "CORE ZERO",
+                              "HIGH RISE",  "RUSH HOUR",  "ECHO",      "404"};
 const char *const tips[] = {"TURN / EAT PIXELS",   "DODGE THE ROCKS",    "STEER / A BOOST",
                             "UP-DOWN / FIRST 5",   "MOVE / A SERVE",     "MOVE / HOLD A FIRE",
                             "TAP A TO FLAP",       "A JUMP / DOWN DUCK", "REACH THE FLAG",
-                            "DODGE / HOLD A FIRE", "CATCH 4 / MISS 0"};
+                            "DODGE / HOLD A FIRE", "A DROP / 25 FLOORS", "UP / CROSS 4 TIMES",
+                            "COPY THE ARROWS",     "CATCH 4 / MISS 0"};
 struct Point {
   int x, y;
 };
@@ -18,13 +20,14 @@ struct Input {
   int x, y, held, hit;
 };
 struct Cartridge {
-  int id, tick, score, result, x, y, vx, vy, n, level, hp, cool, shield, dir, queued, interval, goal;
+  int id, tick, score, result, x, y, vx, vy, n, level, hp, cool, shield, dir, queued, interval,
+      goal;
   int bx, by, dx, dy, op, enemy;
   Point body[390];
   Byte world[13][31];
   Obj unit[18], shots[9], debris[16];
   void init(int game) {
-    *this = Cartridge{};
+    __builtin_memset(this, 0, sizeof(*this));
     id = game;
     hp = 3;
     x = 60;
@@ -68,6 +71,19 @@ struct Cartridge {
       maze();
       break;
     case 10:
+      body[0] = {38, 52};
+      break;
+    case 11:
+      x = 64;
+      y = 0;
+      break;
+    case 12:
+      n = 3;
+      interval = -20;
+      for (int j = 0; j < n; ++j)
+        body[j].x = dice(4);
+      break;
+    case 13:
       x = 64;
       break;
     }
@@ -155,7 +171,7 @@ struct Cartridge {
       num(121, 1, opponent);
     } else if (id == 8)
       num(112, 1, high(0, (goal - tick + 29) / 30), 1, 1, 2);
-    else if (id == 1 || id == 4 || id == 5 || id == 9 || id == 10) {
+    else if (id == 1 || id == 4 || id == 5 || id == 9 || id == 11 || id == 13) {
       for (int j = 0; j < 3; j++)
         if (j < hp)
           box(106 + 7 * j, 2, 5, 5);
@@ -168,6 +184,167 @@ struct Cartridge {
     box(0, 9, 128, 1);
   }
   int opponent;
+  // Each successful drop becomes the only support for the next floor.
+  void stack(bool tap) {
+    int width = body[n].y;
+    int speed = 2 + n / 5;
+    x = wave(tick * speed, 128 - width);
+    if (tap) {
+      int lo = high(body[n].x, x), hi = low(body[n].x, x) + width;
+      if (lo >= hi) {
+        result = -1;
+        return;
+      }
+      bool perfect = mag(body[n].x - x) <= 2;
+      if (perfect) {
+        lo = body[n].x;
+        hi = lo + width;
+        spark(lo + width / 2, 20);
+        level++;
+      } else
+        level = 0;
+      score += 10 + hi - lo + 25 * level;
+      body[++n] = {lo, hi - lo};
+      if (n == 25)
+        result = 1;
+    }
+    int floor = 59 - 5 * low(n, 8);
+    for (int j = n; j >= high(0, n - 8); --j) {
+      int row = floor + 5 * (n - j);
+      box(body[j].x, row, body[j].y, 4);
+      for (int i = 3; i < body[j].y - 1; i += 6)
+        box(body[j].x + i, row + 1, 2, 2, 0);
+    }
+    if (!tap) {
+      frame(x, floor - 6, width, 5);
+      if (mag(body[n].x - x) <= 2)
+        box(x, floor - 6, width, 5);
+    }
+    if (level && n < 7)
+      mid(12, "PERFECT");
+  }
+
+  // Five traffic lanes. Rows zero and six are safe.
+  void crossing(int u, int v) {
+    if (!u && !v)
+      cool = 0;
+    else if (!cool) {
+      if (v)
+        y = clampi(y - v, 0, 6);
+      else
+        x = clampi(x + 8 * u, 4, 124);
+      cool = 6;
+    } else
+      --cool;
+    if (y == 6) {
+      score += 100 + high(0, 300 - interval);
+      interval = 0;
+      if (++level == 4)
+        result = 1;
+      spark(x, 14);
+      x = 64;
+      y = 0;
+      cool = 9;
+    }
+    interval++;
+    for (int j = 0; j < 16; ++j) {
+      box(j * 8, 11, 4, 2);
+      box(j * 8 + 4, 13, 4, 2);
+      box(j * 8, 56, 5, 1);
+    }
+    for (int row = 1; row <= 5; ++row) {
+      int speed = 2 + (row * 2) % 5 + level;
+      int gap = row % 2 ? 52 : 64;
+      int shift = ((tick * speed / 4) + row * 31) % gap;
+      if (row % 2)
+        shift = gap - shift;
+      int py = 60 - 8 * row;
+      for (int pos = shift - gap; pos < 128; pos += gap) {
+        int size = row == 3 ? 19 : 13;
+        box(pos, py - 2, size, 5);
+        box(pos + 3, py - 1, size - 6, 3, 0);
+        box(pos + 2, py - 3, 2, 7);
+        box(pos + size - 4, py - 3, 2, 7);
+        if (y == row && x + 2 >= pos && x - 2 < pos + size && !shield) {
+          spark(x, py);
+          shield = 26;
+          if (--hp <= 0)
+            result = -1;
+          y = 0;
+          x = 64;
+          cool = 8;
+        }
+      }
+    }
+    if (!shield || tick % 4 < 2) {
+      int py = 60 - y * 8;
+      box(x - 2, py - 2, 5, 5);
+      box(x - 1, py - 1, 3, 1, 0);
+      dot(x - 3, py + 2);
+      dot(x + 3, py + 2);
+    }
+    for (int i = 0; i < level; i++)
+      box(i * 7, 59, 5, 4);
+  }
+
+  // Watch the pulses, then repeat them. Return to neutral between taps.
+  void echo(int u, int v) {
+    int lit = -1;
+    if (interval < n * 19) {
+      if (interval >= 0 && interval % 19 < 13)
+        lit = body[interval / 19].x;
+      ++interval;
+      queued = 1;
+      mid(12, "WATCH");
+    } else {
+      mid(12, "REPEAT");
+      int move = v ? (v > 0 ? 2 : 0) : u ? (u > 0 ? 1 : 3) : -1;
+      if (move < 0)
+        queued = 0;
+      else if (!queued) {
+        queued = 1;
+        dir = move;
+        cool = 7;
+        if (move != body[level].x) {
+          result = -1;
+          return;
+        }
+        score += 10 * n;
+        if (++level == n) {
+          if (n == 12)
+            result = 1;
+          else {
+            body[n++].x = dice(4);
+            level = 0;
+            interval = -24;
+            cool = 0;
+          }
+        }
+      }
+      if (cool) {
+        lit = dir;
+        --cool;
+      }
+    }
+    const int offs[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    for (int i = 0; i < 4; ++i) {
+      int dx1 = offs[i][0], dy1 = offs[i][1], cx = 64 + dx1 * 23, cy = 39 + dy1 * 12;
+      frame(cx - 8, cy - 6, 17, 12);
+      if (lit == i)
+        box(cx - 7, cy - 5, 15, 10);
+      for (int k = -3; k <= 3; k++) {
+        int t = 2 - mag(k);
+        dot(cx + t * dx1 + k * dy1, cy + t * dy1 + k * dx1, lit != i);
+        dot(cx + (t - 1) * dx1 + k * dy1, cy + (t - 1) * dy1 + k * dx1, lit != i);
+      }
+    }
+    for (int i = 0; i < n; i++) {
+      if (i < level)
+        box(64 - 5 * n + i * 10, 60, 7, 3);
+      else
+        frame(64 - 5 * n + i * 10, 60, 7, 3);
+    }
+  }
   void run(Input c) {
     if (result)
       return;
@@ -613,7 +790,13 @@ struct Cartridge {
       if (tick % 12 < 6)
         box(118, 55, 4, 4);
     }
-    if (id == 10) {
+    if (id == 10)
+      stack(tap);
+    if (id == 11)
+      crossing(u, v);
+    if (id == 12)
+      echo(u, v);
+    if (id == 13) {
       x = clampi(x + u * 4, 6, 121);
       box(x - 6, 60, 13, 2);
       if (tick % 17 == 1)

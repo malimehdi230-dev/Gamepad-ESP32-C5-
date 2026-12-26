@@ -1,4 +1,4 @@
-PIXEL OS v1.0  |  @The404Engineer  |  Advanced flashing
+PIXEL OS v2.0  |  @The404Engineer  |  Advanced flashing
 
 Arduino IDE is the recommended route. These are the four unmodified
 ESP32-C5 images for the supplied default pin map. Use only on a matching

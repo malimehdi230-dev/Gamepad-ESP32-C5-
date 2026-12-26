@@ -1,22 +1,33 @@
 #pragma once
 #include "Arcade.h"
 namespace px {
+#if defined(ESP8266)
+constexpr auto linkMode = "USB SERIAL", padLabel = "USB SERIAL", version = "V2.0 / ESP8266";
+#elif defined(CONFIG_IDF_TARGET_ESP32S3)
+constexpr auto linkMode = "BLUETOOTH", padLabel = "PIXEL404-S3", version = "V2.0 / ESP32-S3";
+#else
+constexpr auto linkMode = "BLUETOOTH", padLabel = "PIXEL404-C5", version = "V2.0 / ESP32-C5";
+#endif
 enum Page { BOOT, HOME, LIBRARY, PLAY, PAUSE, END, PAD, DUEL, SETUP, TEST, ABOUT };
 struct Save {
   uint32_t magic = 0x4040101;
   int best[11] = {};
   int light = 2, dead = 18, flipX = 0, flipY = 0, swap = 0, secret = 0, profile = 0;
+  // Preserve the original save prefix, including the secret cartridge.
+  int extra[3] = {};
+  int &recordFor(int id) { return id < 10 ? best[id] : id == 13 ? best[10] : extra[id - 10]; }
 };
 struct Console {
   Save save;
   Cartridge game{};
   Page screen = BOOT;
-  int age = 0, time = 0, nav = 0, prev = 0, home = 0, cart = 0, opt = 0, slide = 0, combo = 0, toast = 0;
+  int age = 0, time = 0, nav = 0, prev = 0, home = 0, cart = 0, opt = 0, slide = 0, combo = 0,
+      toast = 0;
   int left = 0, right = 0, hand = 0, link = 0, hold = 0, rawX = 0, rawY = 0;
   bool dirty = false, recenter = false, connected = false, bleError = false, record = false,
        armed = false, noCenter = false;
   const char *modes[4] = {"ARCADE", "GAMEPAD", "AIR DUEL", "SETTINGS"};
-  const char *taglines[4] = {"POCKET GAMES", "BLUETOOTH", "HAND VS PAD", "SYSTEM"};
+  const char *taglines[4] = {"POCKET GAMES", linkMode, "HAND VS PAD", "SYSTEM"};
   const char *settings[8] = {"BRIGHT",  "DEAD ZONE", "FLIP X",     "FLIP Y",
                              "SWAP XY", "RECENTER",  "INPUT TEST", "ABOUT"};
   void go(Page p) {
@@ -132,7 +143,7 @@ struct Console {
         if (++combo >= 4) {
           save.secret = 1;
           dirty = true;
-          cart = 10;
+          cart = 13;
           combo = 0;
           toast = 48;
           go(LIBRARY);
@@ -166,16 +177,16 @@ struct Console {
           go(SETUP);
       }
     } else if (screen == LIBRARY) {
-      int count = 10 + save.secret;
+      int count = 13 + save.secret;
       if (d) {
         cart = (cart + count + d) % count;
         toast = 0;
       }
       header("ARCADE", cart + 1, count);
-      slideIcon(3, 15, cart == 10 ? 13 : cart);
+      slideIcon(3, 15, cart == 13 ? 13 : cart >= 10 ? cart + 4 : cart);
       text(44 + slide, 19, titles[cart]);
       text(44, 33, "BEST");
-      num(77, 33, save.best[cart]);
+      num(77, 33, save.recordFor(cart));
       if (toast)
         mid(55, "404 UNLOCKED!");
       else
@@ -192,9 +203,9 @@ struct Console {
       }
       game.run(c);
       if (game.result) {
-        record = game.score > save.best[cart];
+        record = game.score > save.recordFor(cart);
         if (record) {
-          save.best[cart] = game.score;
+          save.recordFor(cart) = game.score;
           dirty = true;
         }
         go(END);
@@ -254,7 +265,7 @@ struct Console {
         }
       } else
         combo = 0;
-      header(bleError ? "BLE ERROR" : connected ? "LINKED" : "PAIR PIXEL404", save.profile + 1, 2);
+      header(bleError ? "BLE ERROR" : connected ? "LINKED" : padLabel, save.profile + 1, 2);
       testPanel(c);
       text(48, 45, save.profile ? "DIGITAL" : "ANALOG");
       if (hold)
@@ -295,7 +306,13 @@ struct Console {
         if (j == 1)
           num(103, yy, save.dead, 1, i != 0);
         if (j >= 2 && j <= 4)
-          text(98, yy, (j == 2 ? save.flipX : j == 3 ? save.flipY : save.swap) ? "ON" : "OFF", i != 0);
+          text(98, yy,
+               (j == 2   ? save.flipX
+                : j == 3 ? save.flipY
+                         : save.swap)
+                   ? "ON"
+                   : "OFF",
+               i != 0);
         if (j > 4)
           text(108, yy, ">", i != 0);
       }
@@ -338,7 +355,7 @@ struct Console {
       stars(time, 24);
       box(8, 6, 112, 53, 0);
       mid(9, "PIXEL OS", 2);
-      mid(29, "V1.0  /  ESP32-C5");
+      mid(29, version);
       mid(42, "@The404Engineer");
       mid(54, "B BACK");
       if (yes || back)

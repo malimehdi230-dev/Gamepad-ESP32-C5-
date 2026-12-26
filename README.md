@@ -1,46 +1,47 @@
-# PIXEL OS · ESP32-C5
+# PIXEL OS 2.0 · The404Engineer
 
-**A pocket arcade, a Bluetooth gamepad and a hand-versus-joystick game on one board.** Built for [@The404Engineer](https://www.instagram.com/the404engineer/) with a 128 × 64 OLED, one analog stick and two buttons.
+**13 arcade games, a secret cartridge and a webcam duel** on a pocket console with a joystick, two buttons and a 128 × 64 SSD1306. Switch to Gamepad to play on your computer.
 
-[Download the full project](https://github.com/malimehdi230-dev/Gamepad-ESP32-C5-/archive/refs/heads/main.zip) · [Illustrated build guide](Start-Here.pdf) · [Wiring PDF](Guide/Wiring.pdf) · [Firmware](PixelOS/PixelOS.ino)
+[Download project ZIP](https://github.com/malimehdi230-dev/Gamepad-ESP32-C5-/archive/refs/heads/main.zip) · [Bluetooth help](#bluetooth) · [Build notes](Guide/Development.md) · [@The404Engineer](https://www.instagram.com/the404engineer/)
 
-| Select on the OLED | What you can do | What you need |
+![High Rise, Rush Hour and Echo cartridge screens and gameplay](Guide/Arcade.png)
+
+*New games captured from the firmware renderer. The colors are for this preview. The OLED is monochrome.*
+
+## Pick your board
+
+Each folder is a complete Arduino project with its own pin map, source, compiled firmware and checksums. Open only the sketch for your board.
+
+| Board and wiring | Arduino sketch | Controller mode |
 | --- | --- | --- |
-| Arcade | Play ten games, pause, retry and save records | Console and power |
-| Gamepad | Control a game with two axes and up to seven buttons | Bluetooth LE host with generic HID support |
-| Air Duel | Compete against a friend moving a hand in front of a webcam | USB data cable, laptop, camera and [PC app](PC/) |
+| [ESP32-C5 Mini](ESP32-C5/) | [C5 sketch](ESP32-C5/PixelOS/PixelOS.ino) | Bluetooth LE · **Pixel404-C5** |
+| [ESP32-S3](ESP32-S3/) | [S3 sketch](ESP32-S3/PixelOS/PixelOS.ino) | Bluetooth LE · **Pixel404-S3** |
+| [ESP8266 NodeMCU](ESP8266/) | [ESP8266 sketch](ESP8266/PixelOS/PixelOS.ino) | [USB serial to Windows keys](ESP8266/#upload-and-play) · requires ADS1115 |
+
+**Upgrading a C5?** Keep your wiring. The old root sketch moved to `ESP32-C5/PixelOS`. Keep the same flash partition layout and leave full erase off. The loader accepts v1 scores, settings and the unlocked secret. Back up any important flash data before uploading.
 
 **Try it without hardware.** Extract the ZIP and open [Play-Preview.html](Play-Preview.html) locally in a desktop browser. GitHub displays the source. Use the arrows to move, Z or Enter for A, X for B and Space for stick click. The offline preview runs the arcade logic in WebAssembly. It resets scores on reload and does not emulate Bluetooth, USB or the camera.
 
-## Build the console
+## Upload
 
-Use an ESP32-C5 Mini development board with USB, a 3.3 V regulator and at least 4 MB flash, a 3.3 V compatible four-pin I²C SSD1306 (128 × 64), a two-axis joystick with SW, two normally open push buttons, a breadboard, jumper wires and a USB data cable.
+1. Download and extract the ZIP. Follow the board-specific wiring link above with power disconnected. Check the GPIO numbers against your exact board. Use a USB data cable.
+2. In Arduino IDE 2, add the relevant [Espressif ESP32 index](https://espressif.github.io/arduino-esp32/package_esp32_index.json) or [ESP8266 index](https://arduino.esp8266.com/stable/package_esp8266com_index.json) under Preferences → Additional Boards Manager URLs. Install **esp32 by Espressif Systems 3.3.13** or **esp8266 by ESP8266 Community 3.1.2**. Drivers are included in the sketch and board cores.
+3. Open the matching `PixelOS.ino` with all five headers in its folder. Select **ESP32C5 Dev Module**, **ESP32S3 Dev Module** or **NodeMCU 1.0 (ESP-12E Module)**. Choose the correct port and flash size.
+4. ESP32 reference builds use 4 MB, Huge APP (3 MB No OTA), PSRAM disabled and USB CDC On Boot enabled for native USB. For USB-to-UART use CDC On Boot disabled and compile from source. NodeMCU defaults are 4 MB, 2 MB filesystem, 80 MHz.
+5. Verify and upload. If an ESP32 stays at Connecting, hold BOOT, tap RESET and release BOOT when writing begins. Center the stick and reset. In Settings → Input Test check A, B, S and both axes. Hold B to return. Use Flip X/Y, Swap XY, Recenter or Dead Zone to tune the stick.
 
-![Color-coded circuit with joystick, ESP32-C5 Mini, SSD1306 and A/B buttons](Guide/Wiring.png)
+## Bluetooth
 
-**Disconnect USB before wiring.** Match GPIO numbers to your particular board's labels. The drawing shows logical connections. Mini header layouts vary. Remove any old PalmMirror LED connections first.
+On C5 and S3 the radio runs in **Gamepad** mode. Home, Arcade and Air Duel do not advertise a controller.
 
-| Connection | ESP32-C5 |
-| --- | --- |
-| OLED and joystick supply | 3V3 and common GND |
-| OLED SDA / SCL | GPIO4 / GPIO5 |
-| Joystick VRx / VRy | GPIO1 / GPIO2 |
-| Joystick SW | GPIO9 |
-| Button A | GPIO6 to GND through the switch |
-| Button B | GPIO8 to GND through the switch |
+1. Choose **Gamepad** and release all buttons. For a shortcut, hold **A** while tapping RESET, then release A when the controller screen appears. If the OLED is missing, the controller starts automatically.
+2. On Windows, remove any stale **Pixel404** pairing. Open Settings → Bluetooth & devices → Add device → Bluetooth. Select **Pixel404-C5** or **Pixel404-S3**. If another host has already connected, disconnect it first.
+3. With LINKED on screen, press Win + R, run `joy.cpl` and open the controller's Properties → Test. Check both axes and buttons. LINKED indicates a BLE connection. The host still has to recognize the HID reports.
+4. Hold the stick click for one second to toggle analog and digital axes. Hold A+B for about 1.2 seconds, then release both to reboot Home. With a missing OLED the fallback returns to Gamepad.
 
-Use 3.3 V signals only. The buttons use internal pull-ups. If your display lacks I²C pull-ups, add a 4.7 kΩ resistor from each bus line to 3V3. Keep GPIO13 and GPIO14 available for USB. See [Config.h](PixelOS/Config.h) for remapping and [Espressif's pin table](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c5/api-reference/peripherals/gpio.html) for restrictions.
+**Still invisible?** Confirm the pairing name on the OLED. If you see BLE ERROR, reset and check Serial Monitor at 115200 before opening Gamepad. Look for `advertising BLE HID` or `advertising failed`. The new firmware puts the name, gamepad appearance and HID service into the primary advertisement. It checks every two seconds while disconnected and retries stopped advertising. If a BLE scanner sees the name but the host does not, try a second BLE-capable host and check the first host's Bluetooth settings and driver.
 
-## Upload with Arduino IDE 2
-
-1. Save your old sketch. Uploading replaces the running firmware. Extract the whole project.
-2. Under Preferences, add the [Espressif board index](https://espressif.github.io/arduino-esp32/package_esp32_index.json) to Additional Boards Manager URLs. Install **esp32 by Espressif Systems 3.3.13**. The OLED driver is included. Wire, Preferences and BLE come with the core.
-3. Open **PixelOS/PixelOS.ino** with its five headers alongside it. Check [Config.h](PixelOS/Config.h) before flashing.
-4. Select **ESP32C5 Dev Module**, your port and the flash settings that match your board. The supplied build uses 4 MB flash, Huge APP (3 MB No OTA), PSRAM disabled and USB CDC On Boot enabled for native USB. For a USB-to-UART bridge, disable CDC On Boot and rebuild.
-5. Verify and upload. If stuck at Connecting, hold BOOT, tap RESET and release BOOT when writing starts. After upload, center the stick and tap RESET.
-6. Open **Settings → Input Test**. Move both axes and check A, B and S. Hold B to return. Adjust Swap XY, Flip X/Y, Recenter, Dead Zone and Bright as needed.
-
-Advanced users can follow the [CLI build and verification notes](Guide/Development.md) or [prebuilt image instructions](Prebuilt/Readme.txt). Only use the binaries with matching hardware and settings.
+The ESP32s send generic BLE HID reports. No Python app is needed for Bluetooth. Game and mobile OS support varies. XInput-only games may require a remapper. Battery level is fixed at 100% for USB power. Buttons 1–3 are A, B and stick click. See your ESP32 Config.h for optional buttons 4–7.
 
 ## Arcade
 
@@ -48,6 +49,9 @@ Tilt the stick to browse. A selects. B or a stick click pauses. From Pause, A re
 
 | Game | How to play |
 | --- | --- |
+| **High Rise** | Tap A to stack 25 floors. Perfect drops preserve width and build a combo. |
+| **Rush Hour** | Cross five moving lanes four times. Find safe gaps and earn a time bonus. |
+| **Echo** | Watch the arrows, then repeat the sequence. Center the stick between directions. Reach 12 steps. |
 | Coil | Steer around your tail and collect flashing pixels. |
 | Star Drift | Dodge asteroids in two dimensions. The third hit ends the run. |
 | Night Run | Weave between cars. Hold A to boost. |
@@ -65,36 +69,19 @@ Click the stick four times on Home without moving it. Catch the 4s, avoid the 0s
 
 </details>
 
-## Pair the Bluetooth controller
-
-1. Power the Mini, choose **Gamepad** and release the buttons.
-2. In Windows, go to **Settings → Bluetooth & devices → Add device → Bluetooth**. Select **Pixel404**.
-3. When the display says LINKED, press Win + R, enter `joy.cpl`, choose the pad and open Properties → Test. Check both axes and each button before starting a game.
-4. Hold the stick click for about a second to switch between proportional and digital axes. Hold A + B for about 1.2 seconds to reboot to Home.
-
-The PC receives a generic BLE HID gamepad report. No Python helper is needed here. XInput-only titles may require remapping. USB supplies power. The battery indicator is fixed at 100%.
-
-Buttons 1–3 are A, B and stick click. To enable buttons 4–7, assign EXTRA_X, EXTRA_Y, START_PIN and SELECT_PIN in Config.h to available GPIOs such as 0, 10, 23 and 24. Each switch goes to ground. Rebuild after changes.
-
 ## Air Duel · hand vs stick
 
 ![Air Duel gameplay with a cyan hand paddle and red joystick paddle](Guide/Air-Duel.png)
 
 1. Install 64-bit Python 3.12 with the Windows launcher. It can coexist with Python 3.14. Check using `py -0p`.
 2. Close Serial Monitor, connect USB and select **Air Duel**. Launch [PC/START-WINDOWS.bat](PC/START-WINDOWS.bat) from the extracted folder. Internet access is needed for initial dependencies and the first hand-model download.
-3. Choose **3** for a no-hardware preview, **2** for a joystick test without a camera or **1** for a webcam match. Enter only the port number, e.g. 10 for COM10. Reselect Air Duel if opening the port resets the Mini.
-4. Show one palm. Press A or Space to serve. Palm height controls the left paddle, stick Y controls the right. First to three wins. R resets and Esc exits. B leaves Air Duel on the Mini.
+3. Choose **3** for a no-hardware preview, **2** for a joystick test without a camera or **1** for a webcam match. Enter only the port number, e.g. 10 for COM10. Reselect Air Duel if opening the port resets the board.
+4. Show one palm. Press A or Space to serve. Palm height controls the left paddle, stick Y controls the right. First to three wins. R resets and Esc exits. B leaves Air Duel on the board.
 
-The OLED shows the score. Camera processing stays local. Three optional LEDs can show the stick player's remaining lives. See page 9 of the [manual](Start-Here.pdf) before enabling them because those pins overlap the extra button example.
+The OLED shows the score. Camera processing stays local. Optional score LEDs on ESP32 are configured in the board's Config.h. Use one 330 Ω series resistor per LED. Leave any GPIO assigned to a button free of LEDs.
 
-## Testing and troubleshooting
+## Verification
 
-The firmware compiled for ESP32-C5 with Arduino-ESP32 3.3.13. Software checks covered the game engine, browser preview, generated mazes, serial loopback, scoring and model inference. **Physical wiring, wireless pairing and live webcam gameplay still need a hardware test.**
+Compiled for all three targets. Browser navigation, game simulations, generated mazes and the Windows bridge's logic were checked in software. Physical pairing, joystick wiring, Windows key delivery and live webcam play still need device testing. See [development and tests](Guide/Development.md).
 
-- **Blank screen** — check power, pin order, 0x3C or 0x3D and the 128 × 64 SSD1306 controller. Try 100000 Hz in Config.h.
-- **Stick drifts** — reset with the stick centered, then increase Dead Zone.
-- **Paired but no response** — check joy.cpl, remove stale pairings and test a generic HID game.
-- **No scoreboard** — close competing serial programs and confirm the port and USB mode.
-- **Camera unavailable** — close other camera apps or try camera 1 using the [manual commands](Guide/Development.md).
-
-[Apache 2.0 license](LICENSE) · [Dependency notices](Guide/Notices/Components.txt)
+[Original C5 wiring PDF](Guide/Wiring.pdf) · [Apache 2.0 license](LICENSE) · [Component notices](Guide/Notices/Components.txt)
