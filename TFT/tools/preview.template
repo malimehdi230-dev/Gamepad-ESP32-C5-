@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pixel OS • Pocket arcade</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;background:#090c18}
+body{margin:0;min-height:100svh;display:grid;place-items:center;font:14px system-ui,sans-serif;color:#eff8ff;background:radial-gradient(ellipse at 50% 25%,#213454,transparent 62%)}
+main{width:min(93vw,680px);padding:18px 0}header,.row{display:flex;align-items:center;justify-content:space-between}header{margin-bottom:16px}
+h1{font:900 21px system-ui;letter-spacing:.03em;margin:0}b{color:#51f5da}small{font:bold 11px monospace;color:#aac1de;letter-spacing:.12em}
+section{background:linear-gradient(125deg,#323c55,#1b243b 78%);border:1px solid #4c5b77;box-shadow:0 7px 0 #10172a,0 20px 52px #030716bd;border-radius:22px;padding:clamp(10px,2vw,19px)}
+canvas{width:100%;display:block;image-rendering:pixelated;aspect-ratio:4/3;outline:4px solid #080f1c;border-radius:5px}
+.row{padding:18px 4% 5px;user-select:none;touch-action:none;-webkit-user-select:none}
+button{font:800 16px system-ui;color:white;cursor:pointer;border:0;border-top:1px solid #3f526c;background:#101729;box-shadow:0 4px #060a15;touch-action:none;-webkit-tap-highlight-color:transparent;border-radius:10px}
+button.on,button:active{transform:translateY(3px);box-shadow:0 1px #0b0e1a;filter:brightness(1.24)}
+nav button{display:grid;place-items:center;font-size:0;padding:0}
+nav button::before{content:"";width:13px;height:11px;background:#eff8ff;clip-path:polygon(50% 0,100% 100%,0 100%)}
+nav button:nth-child(2)::before{transform:rotate(-90deg)}nav button:nth-child(3)::before{transform:rotate(90deg)}nav button:nth-child(4)::before{transform:rotate(180deg)}
+nav{display:grid;grid-template-columns:repeat(3,1fr);width:clamp(114px,34vw,144px);aspect-ratio:1}
+nav button:nth-child(1){grid-column:2}nav button:nth-child(2){grid-column:1;grid-row:2}nav button:nth-child(3){grid-column:3;grid-row:2}nav button:nth-child(4){grid-column:2;grid-row:3}
+.action{display:flex;gap:10px;transform:rotate(-19deg)}
+.action button{color:#101627;background:#52f6df;font-size:21px;border-radius:50%;aspect-ratio:1;width:clamp(45px,11vw,58px)}
+.action button span{display:block;transform:rotate(19deg)}
+.action button:first-child{background:#ff657b}
+#pause{font:700 10px monospace;letter-spacing:.1em;padding:10px}
+footer{color:#acbfd8;line-height:1.9;text-align:center;margin:21px auto 0;font-size:13px}
+kbd{color:white;font:bold 14px monospace;padding:0 3px}#audio{padding:8px 12px;border-radius:30px;font:700 12px monospace}
+@media(min-width:740px) and (max-height:850px){main{width:min(70vh,660px)}nav{width:100px}footer{font-size:12px}}
+@media(max-width:500px){footer{font-size:12px}kbd{font-size:12px}}
+@media(orientation:landscape) and (max-height:570px){main{width:100%;padding:0}section{border:0;background:none;box-shadow:none;padding:0}header,footer{display:none}canvas{width:min(65vw,129svh);margin:auto}.row{position:absolute;inset:0;padding:0 1%}nav{width:16vw}.action{gap:5px}.action button{width:7vw}#pause{position:absolute;right:4vw;bottom:10%}}
+</style>
+<main>
+<header><h1>PIXEL <b>OS</b> &nbsp; <small>TFT EDITION</small></h1><button id="audio">SOUND OFF</button></header>
+<section>
+<canvas width="320" height="240" aria-label="Pixel OS game display"></canvas>
+<div class="row">
+<nav><button data-key="ArrowUp" aria-label="Up">▲</button><button data-key="ArrowLeft" aria-label="Left">◀</button><button data-key="ArrowRight" aria-label="Right">▶</button><button data-key="ArrowDown" aria-label="Down">▼</button></nav>
+<button data-key="Space" id="pause">PAUSE</button>
+<div class="action"><button data-key="KeyX"><span>B</span></button><button data-key="KeyZ"><span>A</span></button></div>
+</div>
+</section>
+<footer><kbd>← →</kbd> Game &nbsp; <kbd>↑ ↓</kbd> Tab &nbsp; <kbd>Z</kbd> Select / A &nbsp; <kbd>X</kbd> Back / B &nbsp; <span style="white-space:nowrap"><kbd>Space</kbd> Pause</span><br>Gamepad and Air Duel require hardware</footer>
+</main>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),image=ctx.createImageData(320,240);
+let audio,api;
+const keys=new Set(),tap=new Set(),controls=[...document.querySelectorAll('[data-key]')];
+function key(k,on){
+ if(k==='Enter')k='KeyZ';
+ if(on){if(!keys.has(k))tap.add(k);keys.add(k)}else keys.delete(k);
+ for(const b of controls)b.classList.toggle('on',keys.has(b.dataset.key));
+}
+for(const b of controls){
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);key(b.dataset.key,true)};
+ b.onlostpointercapture=b.onpointerup=b.onpointercancel=()=>key(b.dataset.key,false);
+ b.oncontextmenu=e=>e.preventDefault();
+}
+onkeydown=e=>{if(e.code==='Enter'||controls.some(b=>b.dataset.key===e.code)){e.preventDefault();key(e.code,true)}};
+onkeyup=e=>key(e.code,false);
+onblur=()=>{for(const k of keys)key(k,false);tap.clear()};
+document.querySelector('#audio').onclick=async function(){
+ if(!audio)audio=new AudioContext();
+ else if(audio.state==='running'){await audio.suspend();this.textContent='SOUND OFF';return}
+ await audio.resume();this.textContent='SOUND ON'
+};
+function fx(v){
+ if(!audio||audio.state!=='running'||v<8||!(v%8))return;
+ const o=audio.createOscillator(),g=audio.createGain(),i=v>>3,t=audio.currentTime;
+ o.type='triangle';o.frequency.value=[0,970,550,290,133,710][i];o.frequency.exponentialRampToValueAtTime(i===4?65:1270,t+.1);
+ g.gain.value=.025*(v%8);g.gain.exponentialRampToValueAtTime(.0001,t+(i===1?.05:.21));
+ o.connect(g).connect(audio.destination);o.start();o.stop(t+.23);
+}
+function tick(){
+ if(document.hidden)return;
+ const down=k=>keys.has(k)||tap.has(k);
+ let ptr=api.step(100*(down('ArrowRight')-down('ArrowLeft')),100*(down('ArrowDown')-down('ArrowUp')),down('KeyZ')+2*down('KeyX')+4*down('Space'));
+ tap.clear();fx(api.effect());
+ const p=new Uint16Array(api.memory.buffer,ptr,76800),d=image.data;
+ for(let i=0,j=0;i<p.length;i++,j+=4){d[j]=(p[i]>>11)*255/31;d[j+1]=(p[i]>>5&63)*255/63;d[j+2]=(p[i]&31)*255/31;d[j+3]=255}
+ ctx.putImageData(image,0,0);
+}
+WebAssembly.instantiate(Uint8Array.from(atob('EMBED_CART'),x=>x.charCodeAt(0))).then(r=>{api=r.instance.exports;tick();setInterval(tick,40)}).catch(e=>document.querySelector('footer').textContent='Could not start the arcade. '+e);
+</script></html>

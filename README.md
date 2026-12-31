@@ -1,14 +1,60 @@
-# PIXEL OS 2.0 · The404Engineer
+# PIXEL OS · The404Engineer
+
+Turn a joystick, two buttons and an ESP board into a pocket arcade. Choose your display before wiring anything.
+
+| Display | Firmware | Start here |
+| --- | --- | --- |
+| **2.8″ ST7789 SPI TFT** | **3.0** · 320 × 240 landscape · 5 full-color games | [Wiring and upload](TFT/README.md) · [Offline preview](TFT/Play.html) |
+| SSD1306 I²C OLED | 2.0 · 128 × 64 monochrome · 13 games + secret | [Original OLED guide](#oled-edition) · [Offline preview](Play-Preview.html) |
+
+[Download the project ZIP](https://github.com/malimehdi230-dev/Gamepad-ESP32/archive/refs/heads/main.zip) · [@The404Engineer](https://www.instagram.com/the404engineer/)
+
+## TFT edition
+
+![Pixel OS launcher with Apex Run, Starlance, Mossfall, Prism Grid and Cinder Keep](TFT/Arcade.png)
+
+*Scenes rendered from the game code at native resolution. The montage includes a staged boss encounter.*
+
+**One upload gives you all five games.** Scroll through live scenes, check your best scores and open a short controls card before each run. Choose Standard or Expert, tune the joystick in Setup and connect a MAX98357A for optional sound effects on ESP32.
+
+| Game | Your objective | Controls |
+| --- | --- | --- |
+| **Apex Run** | Beat three sector clocks on a winding coastal road. Skim traffic to build a combo and collect blue orbs for fuel. | Steer left or right, hold A for nitro, B to brake. |
+| **Starlance** | Fight through three flagships. Break formations for upgrades and time your shield to clear barrages. | Fly in two dimensions, hold A to fire, tap B for a shield. |
+| **Mossfall** | Cross four forests with moving ledges, enemies and checkpoints. Stomp enemies or dash through them. | Move sideways, hold A to jump higher, B to dash. |
+| **Prism Grid** | Light every tile from the gold star. Six randomized circuits grow from 3 × 3 to 6 × 6. | Select a tile, A rotates clockwise, B counterclockwise. |
+| **Cinder Keep** | Survive seven chambers. Choose between upgrading your weapon and restoring health after each fight. | Move freely, hold A for aimed shots, B to dash. |
+
+### Choose your TFT build
+
+| Board | Sketch folder | Compiled files | Controller |
+| --- | --- | --- | --- |
+| ESP32-C5 Mini | [PixelTFT](TFT/ESP32-C5/PixelTFT/) | [C5 images](TFT/ESP32-C5/Prebuilt/) | BLE · Pixel404-C5 |
+| ESP32-S3 | [PixelTFT](TFT/ESP32-S3/PixelTFT/) | [S3 images](TFT/ESP32-S3/Prebuilt/) | BLE · Pixel404-S3 |
+| ESP32-S3 DevKit | [PixelTFT](TFT/ESP32-S3-DevKit/PixelTFT/) | [DevKit images](TFT/ESP32-S3-DevKit/Prebuilt/) | BLE · Pixel404-DK |
+| ESP8266 NodeMCU | [PixelTFT](TFT/ESP8266/PixelTFT/) | [NodeMCU image](TFT/ESP8266/Prebuilt/) | USB serial · ADS1115 required · silent |
+
+1. Extract the ZIP. For a quick trial, open **TFT/Play.html** locally in a browser. GitHub shows the source. Use touch controls or the arrow keys, Z or Enter for A, X for B and Space for stick click. Scores reset on reload. The preview runs the game engine with simulated inputs and sound. Bluetooth, serial and joystick calibration require hardware.
+2. Check the [TFT pin table](TFT/README.md#wiring) and upload **PixelTFT.ino** with all its headers. The S3 builds have different wiring and USB defaults. The original top-level board folders below are for OLEDs.
+3. Center the stick during startup. Left and right browse games. Up and down switch between **Arcade**, **Gamepad**, **Air Duel** and **Setup**. Press A twice to see instructions and start. Click the stick to pause. From Pause or Results, A resumes or retries and B returns to the menu.
+
+**Build status** · All four targets compile. Software tests cover menu navigation, full runs, generated puzzles and rendering. Physical frame rates, panel colors, audio, Bluetooth and wiring still need device testing. See [setup, troubleshooting and tests](TFT/README.md).
+
+---
+
+## OLED edition
+
+### PIXEL OS 2.0 · SSD1306
 
 **13 arcade games, a secret cartridge and a webcam duel** on a pocket console with a joystick, two buttons and a 128 × 64 SSD1306. Switch to Gamepad to play on your computer.
 
-[Download project ZIP](https://github.com/malimehdi230-dev/Gamepad-ESP32-C5-/archive/refs/heads/main.zip) · [Bluetooth help](#bluetooth) · [Build notes](Guide/Development.md) · [@The404Engineer](https://www.instagram.com/the404engineer/)
+[Download project ZIP](https://github.com/malimehdi230-dev/Gamepad-ESP32/archive/refs/heads/main.zip) · [Bluetooth help](#bluetooth) · [Build notes](Guide/Development.md) · [@The404Engineer](https://www.instagram.com/the404engineer/)
 
 ![High Rise, Rush Hour and Echo cartridge screens and gameplay](Guide/Arcade.png)
 
 *New games captured from the firmware renderer. The colors are for this preview. The OLED is monochrome.*
 
-## Pick your board
+### Pick your board
 
 Each folder is a complete Arduino project with its own pin map, source, compiled firmware and checksums. Open only the sketch for your board.
 
@@ -22,7 +68,7 @@ Each folder is a complete Arduino project with its own pin map, source, compiled
 
 **Try it without hardware.** Extract the ZIP and open [Play-Preview.html](Play-Preview.html) locally in a desktop browser. GitHub displays the source. Use the arrows to move, Z or Enter for A, X for B and Space for stick click. The offline preview runs the arcade logic in WebAssembly. It resets scores on reload and does not emulate Bluetooth, USB or the camera.
 
-## Upload
+### Upload
 
 1. Download and extract the ZIP. Follow the board-specific wiring link above with power disconnected. Check the GPIO numbers against your exact board. Use a USB data cable.
 2. In Arduino IDE 2, add the relevant [Espressif ESP32 index](https://espressif.github.io/arduino-esp32/package_esp32_index.json) or [ESP8266 index](https://arduino.esp8266.com/stable/package_esp8266com_index.json) under Preferences → Additional Boards Manager URLs. Install **esp32 by Espressif Systems 3.3.13** or **esp8266 by ESP8266 Community 3.1.2**. Drivers are included in the sketch and board cores.
@@ -30,7 +76,7 @@ Each folder is a complete Arduino project with its own pin map, source, compiled
 4. ESP32 reference builds use 4 MB, Huge APP (3 MB No OTA), PSRAM disabled and USB CDC On Boot enabled for native USB. For USB-to-UART use CDC On Boot disabled and compile from source. NodeMCU defaults are 4 MB, 2 MB filesystem, 80 MHz.
 5. Verify and upload. If an ESP32 stays at Connecting, hold BOOT, tap RESET and release BOOT when writing begins. Center the stick and reset. In Settings → Input Test check A, B, S and both axes. Hold B to return. Use Flip X/Y, Swap XY, Recenter or Dead Zone to tune the stick.
 
-## Bluetooth
+### Bluetooth
 
 On C5 and S3 the radio runs in **Gamepad** mode. Home, Arcade and Air Duel do not advertise a controller.
 
@@ -43,7 +89,7 @@ On C5 and S3 the radio runs in **Gamepad** mode. Home, Arcade and Air Duel do no
 
 The ESP32s send generic BLE HID reports. No Python app is needed for Bluetooth. Game and mobile OS support varies. XInput-only games may require a remapper. Battery level is fixed at 100% for USB power. Buttons 1–3 are A, B and stick click. See your ESP32 Config.h for optional buttons 4–7.
 
-## Arcade
+### Arcade
 
 Tilt the stick to browse. A selects. B or a stick click pauses. From Pause, A resumes and B returns to the list. Finish a run to save a new record. A retries after game over.
 
@@ -69,7 +115,7 @@ Click the stick four times on Home without moving it. Catch the 4s, avoid the 0s
 
 </details>
 
-## Air Duel · hand vs stick
+### Air Duel · hand vs stick
 
 ![Air Duel gameplay with a cyan hand paddle and red joystick paddle](Guide/Air-Duel.png)
 
@@ -80,7 +126,7 @@ Click the stick four times on Home without moving it. Catch the 4s, avoid the 0s
 
 The OLED shows the score. Camera processing stays local. Optional score LEDs on ESP32 are configured in the board's Config.h. Use one 330 Ω series resistor per LED. Leave any GPIO assigned to a button free of LEDs.
 
-## Verification
+### Verification
 
 Compiled for all three targets. Browser navigation, game simulations, generated mazes and the Windows bridge's logic were checked in software. Physical pairing, joystick wiring, Windows key delivery and live webcam play still need device testing. See [development and tests](Guide/Development.md).
 
